@@ -322,4 +322,40 @@ export class Audio {
     o.start(t);
     o.stop(t + 0.15);
   }
+
+  // Continuous water rush while riding a waterfall.
+  setRush(on) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    if (!this.rush) {
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      n.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 1400;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      n.connect(f).connect(g).connect(this.sfx);
+      n.start();
+      this.rush = g;
+    }
+    this.rush.gain.cancelScheduledValues(t);
+    this.rush.gain.setTargetAtTime(on ? 0.35 : 0, t, on ? 0.25 : 0.4);
+  }
+
+  split() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this._pluck(mtof(79), t, 0.06, this.sfx);
+    this._pluck(mtof(86), t + 0.06, 0.06, this.sfx);
+    this._noiseBurst(t, 0.18, 2400, 900, 0.12, 2);
+  }
+
+  merge() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this._pluck(mtof(86), t, 0.05, this.sfx);
+    this._pluck(mtof(74), t + 0.07, 0.07, this.sfx);
+  }
 }

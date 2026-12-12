@@ -30,7 +30,7 @@ export class UI {
     this.el = {
       loading: $('#loading'), menu: $('#menu'), hud: $('#hud'), pause: $('#pause'), over: $('#over'),
       collection: $('#collection'), settings: $('#settings'), toast: $('#toast'), hint: $('#hint'),
-      dist: $('#hud-dist'), best: $('#menu-best'),
+      dist: $('#hud-dist'), best: $('#menu-best'), admin: $('#admin'), mult: $('#hud-mult'),
     };
     const on = (sel, ev, fn) => $(sel).addEventListener(ev, (e) => { e.stopPropagation(); fn(e); });
     const tap = (sel, name) => on(sel, 'click', () => { this.emit('tap'); this.emit(name); });
@@ -45,6 +45,7 @@ export class UI {
     tap('#btn-collection', 'openCollection');
     tap('#btn-install', 'install');
     tap('#btn-reset', 'reset');
+    tap('#btn-admin', 'openAdmin');
     for (const c of document.querySelectorAll('.close')) c.addEventListener('click', () => { this.emit('tap'); this.closeSheets(); });
     for (const w of document.querySelectorAll('.sheet-wrap')) w.addEventListener('click', (e) => { if (e.target === w) this.closeSheets(); });
     $('#hint-text').textContent = matchMedia('(pointer: coarse)').matches ? t.hint : t.hintDesk;
@@ -69,12 +70,13 @@ export class UI {
   }
 
   hideAll() {
-    for (const k of ['menu', 'hud', 'pause', 'over', 'collection', 'settings']) this.hide(k);
+    for (const k of ['menu', 'hud', 'pause', 'over', 'collection', 'settings', 'admin']) this.hide(k);
   }
 
   showHud(hint) {
     this.hideAll();
     this.setDistance(0);
+    this.setMult(1);
     this.show('hud');
     this.el.hint.classList.toggle('show', !!hint);
   }
@@ -106,13 +108,51 @@ export class UI {
   showPause() { this.show('pause'); }
   hidePause() { this.hide('pause'); }
 
-  showGameOver({ m, best, isBest, dew, unlocked }) {
+  setMult(n) {
+    this.el.mult.textContent = '×' + n;
+    this.el.mult.classList.toggle('on', n > 1);
+  }
+
+  showAdminChip(v) { $('#btn-admin').classList.toggle('hidden', !v); }
+  setFps(txt) { $('#admin-fps').textContent = txt; }
+
+  openAdmin(game, teleports, onClose) {
+    const A = game.admin;
+    const bind = (id, key) => {
+      const el = $(id);
+      el.checked = A[key];
+      el.onchange = () => { A[key] = el.checked; if (key === 'god') game.cheated = true; this.emit('adminChange'); };
+    };
+    bind('#adm-god', 'god');
+    bind('#adm-hit', 'hitbox');
+    bind('#adm-fps', 'fps');
+    const seg = $('#adm-speed');
+    const paint = () => { for (const b of seg.children) b.classList.toggle('on', +b.dataset.v === A.speed); };
+    paint();
+    for (const b of seg.children) b.onclick = () => { this.emit('tap'); A.speed = +b.dataset.v; if (A.speed !== 1) game.cheated = true; paint(); };
+    const tp = $('#adm-tp');
+    tp.innerHTML = '';
+    for (const T of teleports) {
+      const b = document.createElement('button');
+      b.className = 'chip glass';
+      b.textContent = t.tp[T.id];
+      b.onclick = () => { this.emit('tap'); this.hide('admin'); onClose(); game.teleport(T.m, T); };
+      tp.appendChild(b);
+    }
+    $('#adm-fall').onclick = () => { this.emit('tap'); this.hide('admin'); onClose(); game.spawnFall(); };
+    $('#adm-dew').onclick = () => { this.emit('tap'); game.addDew(10); };
+    $('#adm-split').onclick = () => { this.emit('tap'); this.hide('admin'); onClose(); game.toggleSplit(); };
+    this.adminClose = onClose;
+    this.show('admin');
+  }
+
+  showGameOver({ m, best, isBest, dew, unlocked, cheated }) {
     this.hide('hud');
     $('#over-dist').textContent = fmtKm(m);
     $('#over-best').textContent = `${t.best} ${fmtKm(best)}`;
     $('#over-badge').classList.toggle('on', isBest);
     $('#over-dew').textContent = dew ? `+ ${dew} ${t.dew}` : '';
-    $('#over-unlock').textContent = unlocked.length ? `✦ ${unlocked.map((s) => t.skins[s.id]).join(', ')} ✦` : '';
+    $('#over-unlock').textContent = cheated ? t.adminRun : unlocked.length ? `✦ ${unlocked.map((s) => t.skins[s.id]).join(', ')} ✦` : '';
     this.lastShare = m;
     this.show('over');
   }
@@ -156,6 +196,9 @@ export class UI {
 
   openSettings(save, onChange) {
     const s = save.settings;
+    const adm = $('#set-admin');
+    adm.checked = !!s.admin;
+    adm.onchange = () => { s.admin = adm.checked; onChange(); };
     const music = $('#set-music'), sound = $('#set-sound'), hap = $('#set-haptics');
     music.checked = s.music;
     sound.checked = s.sound;
@@ -173,6 +216,10 @@ export class UI {
   closeSheets() {
     this.hide('collection');
     this.hide('settings');
+    if (this.el.admin.classList.contains('show')) {
+      this.hide('admin');
+      if (this.adminClose) this.adminClose();
+    }
   }
 
   haptic(pattern) {

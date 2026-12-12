@@ -1,5 +1,5 @@
 // Offline-first service worker: precache everything, then stale-while-revalidate.
-const VERSION = 'rainy-v1.0.0';
+const VERSION = 'rainy-v1.1.0';
 const ASSETS = [
   './',
   './index.html',
@@ -29,6 +29,7 @@ const ASSETS = [
   './src/art/common.js',
   './src/art/shared.js',
   './src/art/sky.js',
+  './src/art/tropical.js',
   './src/art/jungle.js',
   './src/art/cave.js',
   './src/art/crystal.js',

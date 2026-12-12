@@ -24,6 +24,7 @@
 <body>
   <div id="app">
     <canvas id="gl" aria-label="Rainy"></canvas>
+    <canvas id="dbg" class="dbg hidden"></canvas>
 
     <div id="ui">
       <!-- Loading -->
@@ -55,7 +56,11 @@
       <!-- HUD -->
       <section id="hud" class="screen" aria-live="off">
         <div class="hud-top">
-          <span id="hud-dist" class="hud-dist">0.00 km</span>
+          <div class="hud-left">
+            <span id="hud-dist" class="hud-dist">0.00 km</span>
+            <span id="hud-mult" class="hud-mult">×2</span>
+          </div>
+          <button id="btn-admin" class="chip glass admin-chip hidden">ADMIN <span id="admin-fps"></span></button>
           <button id="btn-pause" class="icon-btn hud-pause" aria-label="Pause">
             <svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.2" height="14" rx="1.6"/><rect x="14.3" y="5" width="3.2" height="14" rx="1.6"/></svg>
           </button>
@@ -114,6 +119,35 @@
         </div>
       </section>
 
+      <!-- Admin panel -->
+      <section id="admin" class="screen sheet-wrap">
+        <div class="sheet glass-strong">
+          <header class="sheet-head">
+            <h2 data-t="admin"></h2>
+            <button class="icon-btn small close" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          </header>
+          <div class="sheet-body">
+            <label class="row"><span data-t="adminGod"></span><input type="checkbox" id="adm-god" class="toggle"></label>
+            <label class="row"><span data-t="adminHit"></span><input type="checkbox" id="adm-hit" class="toggle"></label>
+            <label class="row"><span data-t="adminFps"></span><input type="checkbox" id="adm-fps" class="toggle"></label>
+            <div class="row"><span data-t="adminSpeed"></span>
+              <div class="seg" id="adm-speed">
+                <button data-v="0">0</button><button data-v="0.5">½</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="4">4</button>
+              </div>
+            </div>
+            <p class="adm-note" data-t="adminRoam"></p>
+            <h3 data-t="adminTp"></h3>
+            <div id="adm-tp" class="adm-grid"></div>
+            <h3 data-t="adminTools"></h3>
+            <div class="adm-grid">
+              <button id="adm-fall" class="chip glass" data-t="adminFall"></button>
+              <button id="adm-dew" class="chip glass" data-t="adminDew"></button>
+              <button id="adm-split" class="chip glass" data-t="adminSplit"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Settings -->
       <section id="settings" class="screen sheet-wrap">
         <div class="sheet glass-strong">
@@ -130,8 +164,9 @@
                 <button data-v="auto" data-t="qAuto"></button><button data-v="high" data-t="qHigh"></button><button data-v="low" data-t="qLow"></button>
               </div>
             </div>
+            <label class="row"><span data-t="admin"></span><input type="checkbox" id="set-admin" class="toggle"></label>
             <button id="btn-reset" class="link danger" data-t="reset"></button>
-            <p class="credits">Rainy · v1.0</p>
+            <p class="credits">Rainy · v1.1</p>
           </div>
         </div>
       </section>

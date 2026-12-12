@@ -77,6 +77,7 @@ export class Renderer {
       drop: program(gl, S.DROP_VS, S.DROP_FS),
       screen: program(gl, S.FULL_VS, S.SCREEN_FS),
       overlay: program(gl, S.FULL_VS, S.OVERLAY_FS),
+      fall: program(gl, S.FALL_VS, S.FALL_FS),
     };
     // fullscreen triangle-strip quad
     this.fsVao = gl.createVertexArray();
@@ -289,7 +290,7 @@ export class Renderer {
   }
 
   // Push a sprite. layer: 'back' | 'main' | 'fx'. atlas = biome id or 'fx'.
-  push(layer, atlas, key, x, y, w, h, rot = 0, alpha = 1, fog = 0, flash = 0, r = 1, g = 1, b = 1) {
+  push(layer, atlas, key, x, y, w, h, rot = 0, alpha = 1, fog = 0, flash = 0, r = 1, g = 1, b = 1, outline = 0) {
     const L = this.layers[layer];
     if (L.n >= L.cap) return;
     let tex, m;
@@ -307,7 +308,7 @@ export class Renderer {
     d[o] = x; d[o + 1] = y; d[o + 2] = w; d[o + 3] = h;
     d[o + 4] = m.u0; d[o + 5] = m.v0; d[o + 6] = m.u1; d[o + 7] = m.v1;
     d[o + 8] = rot; d[o + 9] = alpha; d[o + 10] = fog; d[o + 11] = flash;
-    d[o + 12] = r; d[o + 13] = g; d[o + 14] = b; d[o + 15] = 0;
+    d[o + 12] = r; d[o + 13] = g; d[o + 14] = b; d[o + 15] = outline;
     L.tex[L.n] = tex;
     L.n++;
   }
@@ -352,10 +353,12 @@ export class Renderer {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  _sprites(L, fog) {
+  _sprites(L, fog, outline) {
     if (!L.n) return;
     const gl = this.gl, P = this.progs.sprite;
     gl.useProgram(P.p);
+    if (outline) gl.uniform4f(P.u.uOutline, outline[0], outline[1], outline[2], outline[3]);
+    else gl.uniform4f(P.u.uOutline, 0, 0, 0, 0);
     gl.bindVertexArray(this.spriteVao);
     gl.uniform2f(P.u.uView, this.VW, this.VH);
     gl.uniform3fv(P.u.uFog, fog);
@@ -372,6 +375,28 @@ export class Renderer {
       this._pointInstances(this.spriteVao, start);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - start);
       start = end;
+    }
+  }
+
+  _falls(F) {
+    const gl = this.gl, P = this.progs.fall, u = P.u;
+    gl.useProgram(P.p);
+    gl.bindVertexArray(this.fsVao);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.noise);
+    gl.uniform1i(u.uNoise, 0);
+    gl.uniform2f(u.uView, this.VW, this.VH);
+    gl.uniform1f(u.uTime, F.time);
+    gl.uniform3fv(u.uTint, [0.36, 0.7, 0.72]);
+    for (const f of F.falls) {
+      const y0 = Math.max(f.sy0, -20), y1 = Math.min(f.sy1, this.VH + 20);
+      if (y1 <= y0) continue;
+      gl.uniform4f(u.uRect, f.x - f.w * 0.75, y0, f.x + f.w * 0.75, y1);
+      gl.uniform1f(u.uTopOff, y0 - f.sy0);
+      gl.uniform1f(u.uH, y1 - y0);
+      gl.uniform1f(u.uLen, f.sy1 - f.sy0);
+      gl.uniform1f(u.uAlpha, f.alpha ?? 1);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
   }
 
@@ -437,9 +462,6 @@ export class Renderer {
     this._full(this.progs.layer);
     drawSet('near', Math.min(1, swapFog * 0.5 + lf[2]));
 
-    this._sprites(this.layers.back, pal.mist);
-    this._sprites(this.layers.main, pal.mist);
-
     gl.blendFunc(gl.ONE, gl.ONE);
     if (hi && pal.rayStrength > 0.01) {
       P = this.progs.rays;
@@ -454,6 +476,12 @@ export class Renderer {
       gl.uniform2f(P.u.uSrc, src[0], src[1]);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const ol = [pal.outline[0], pal.outline[1], pal.outline[2], pal.outlineStrength];
+    this._sprites(this.layers.back, pal.mist, ol);
+    this._sprites(this.layers.main, pal.mist, ol);
+    if (F.falls && F.falls.length) this._falls(F);
+    gl.blendFunc(gl.ONE, gl.ONE);
     this._sprites(this.layers.fx, pal.mist);
 
     // ---------------- composite to screen
@@ -496,7 +524,7 @@ export class Renderer {
 
     // foreground (blurred leaves etc.)
     this._full(this.progs.layer);
-    const foreA = F.foreAlpha ?? 0.92;
+    const foreA = F.foreAlpha ?? 0.72;
     if (A && A.ready) this._layer(A.layers.fore, cam * PARALLAX.fore, wa * foreA, pal.mist, 0, true, G);
     if (B && B.ready && wb > 0) this._layer(B.layers.fore, cam * PARALLAX.fore, wb * foreA, pal.mist, 0, true, G);
 

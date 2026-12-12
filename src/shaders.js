@@ -113,18 +113,26 @@ layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aPosSize;
 layout(location=2) in vec4 aUV;
 layout(location=3) in vec4 aParams;   // rot, alpha, fog, flash
-layout(location=4) in vec4 aTint;     // rgb mul, glow
+layout(location=4) in vec4 aTint;     // rgb mul, outline (0..1)
 uniform vec2 uView;
 out vec2 vUv;
 out vec4 vParams;
 out vec4 vTint;
+flat out vec4 vRect;
+out vec2 vDuv;
+const float E = 2.6; // outline width, world units
 void main(){
-  vec2 c = aCorner * aPosSize.zw;
+  vec2 sz = aPosSize.zw;
+  vec2 ex = aTint.a > 0.0 ? sign(sz) * 2.0 * (E + 1.0) : vec2(0.0);
+  vec2 c = aCorner * (sz + ex);
   float s = sin(aParams.x), co = cos(aParams.x);
   vec2 r = vec2(c.x*co - c.y*s, c.x*s + c.y*co);
   vec2 p = aPosSize.xy + r;
   gl_Position = vec4(p.x/uView.x*2.0-1.0, 1.0 - p.y/uView.y*2.0, 0.0, 1.0);
-  vUv = mix(aUV.xy, aUV.zw, aCorner + 0.5);
+  vec2 k = aCorner * (1.0 + ex / sz) + 0.5;
+  vUv = mix(aUV.xy, aUV.zw, k);
+  vRect = vec4(min(aUV.xy, aUV.zw), max(aUV.xy, aUV.zw));
+  vDuv = abs((aUV.zw - aUV.xy) / sz) * E;
   vParams = aParams;
   vTint = aTint;
 }
@@ -132,14 +140,32 @@ void main(){
 
 export const SPRITE_FS = HEAD + `
 in vec2 vUv; in vec4 vParams; in vec4 vTint;
+flat in vec4 vRect;
+in vec2 vDuv;
 out vec4 o;
 uniform sampler2D uTex;
 uniform vec3 uFog;
+uniform vec4 uOutline;
+float aAt(vec2 uv){
+  vec2 q = step(vRect.xy, uv) * step(uv, vRect.zw);
+  return texture(uTex, clamp(uv, vRect.xy, vRect.zw)).a * q.x * q.y;
+}
 void main(){
-  vec4 t = texture(uTex, vUv);
+  vec2 q = step(vRect.xy, vUv) * step(vUv, vRect.zw);
+  vec4 t = texture(uTex, clamp(vUv, vRect.xy, vRect.zw)) * (q.x * q.y);
   t.rgb *= vTint.rgb;
   t.rgb = mix(t.rgb, uFog * t.a, vParams.z);
   t.rgb += vec3(1.0) * t.a * vParams.w;
+  if (vTint.a > 0.0) {
+    float m = 0.0;
+    for (int i = 0; i < 8; i++) {
+      float a = float(i) * 0.7853982;
+      m = max(m, aAt(vUv + vec2(cos(a), sin(a)) * vDuv));
+    }
+    float ol = clamp(m - t.a, 0.0, 1.0) * uOutline.a * vTint.a;
+    t.rgb = t.rgb + uOutline.rgb * ol;
+    t.a = t.a + ol;
+  }
   o = t * vParams.y;
 }
 `;
@@ -307,5 +333,59 @@ void main(){
   c = c * (1.0 - uDim.a) + uDim.rgb * uDim.a; a = a * (1.0 - uDim.a) + uDim.a;
   c = c * (1.0 - uFlash.a) + uFlash.rgb * uFlash.a; a = a * (1.0 - uFlash.a) + uFlash.a;
   o = vec4(c, a);
+}
+`;
+
+// ---------- Waterfall ----------
+export const FALL_VS = HEAD + `
+layout(location=0) in vec2 aCorner;
+uniform vec4 uRect;   // x0, y0, x1, y1 (view units, y down)
+uniform vec2 uView;
+out vec2 vK;
+void main(){
+  vec2 k = aCorner * 0.5 + 0.5;
+  vec2 p = mix(uRect.xy, uRect.zw, vec2(k.x, 1.0 - k.y));
+  gl_Position = vec4(p.x/uView.x*2.0-1.0, 1.0 - p.y/uView.y*2.0, 0.0, 1.0);
+  vK = vec2(k.x, 1.0 - k.y);
+}
+`;
+
+export const FALL_FS = HEAD + `
+in vec2 vK; out vec4 o;
+uniform sampler2D uNoise;
+uniform float uTime;
+uniform float uTopOff;  // units from the fall's top to the quad's top
+uniform float uH;       // quad height (units)
+uniform float uLen;     // fall length (units)
+uniform vec3 uTint;
+uniform float uAlpha;
+void main(){
+  float x = vK.x;
+  float wy = uTopOff + vK.y * uH;               // units from top of the fall
+  float body = smoothstep(0.08, 0.26, x) * smoothstep(0.92, 0.74, x);
+  float v = (wy - uTime * 820.0) / 520.0;
+  float n1 = texture(uNoise, vec2(x * 0.55 + 0.13, v)).r;
+  float n2 = texture(uNoise, vec2(x * 1.4 + 0.5, v * 1.9 + 0.3)).g;
+  float streak = smoothstep(0.42, 0.82, n1 * 0.6 + n2 * 0.4);
+  float sheen = 0.5 + 0.5 * sin(x * 22.0 + n2 * 4.0);
+  vec3 deep = uTint;
+  float core = smoothstep(0.5, 0.15, abs(x - 0.5));
+  vec3 col = mix(deep, vec3(1.0), 0.18 + streak * 0.75);
+  col = mix(col, deep * 0.8, (1.0 - streak) * core * 0.25);
+  float a = body * (0.72 + 0.28 * streak) + body * sheen * 0.05;
+  // foamy, ragged edges
+  float en = texture(uNoise, vec2(x * 3.0, (wy - uTime * 650.0) / 160.0)).r;
+  float edge = (smoothstep(0.02, 0.16, x) * smoothstep(0.32, 0.18, x) + smoothstep(0.98, 0.84, x) * smoothstep(0.68, 0.82, x));
+  float foam = edge * smoothstep(0.35, 0.7, en);
+  col = mix(col, vec3(1.0), clamp(foam * 1.4, 0.0, 1.0));
+  a = max(a, foam * 0.9);
+  // lip at the top, mist at the bottom
+  float top = smoothstep(0.0, 36.0, wy);
+  float bot = smoothstep(uLen, uLen - 220.0, wy);
+  float lip = exp(-wy / 30.0) * body;
+  col = mix(col, vec3(1.0), lip * 0.6);
+  a *= top * bot;
+  a = clamp(a * uAlpha, 0.0, 1.0);
+  o = vec4(col * a, a);
 }
 `;

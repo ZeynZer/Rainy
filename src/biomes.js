@@ -86,8 +86,8 @@ export function nextBoundary(m) {
   return { at: acc, from: 'crystal', to: 'sky' };
 }
 
-const KEYS = ['skyTop', 'skyBottom', 'glow', 'mist', 'ray', 'skyRef', 'rim', 'vignette'];
-const NUMS = ['glowStrength', 'mistDensity', 'rayStrength', 'vigStrength'];
+const KEYS = ['skyTop', 'skyBottom', 'glow', 'mist', 'ray', 'skyRef', 'rim', 'vignette', 'outline'];
+const NUMS = ['glowStrength', 'mistDensity', 'rayStrength', 'vigStrength', 'outlineStrength'];
 const cache = {};
 function pal(id) {
   if (cache[id]) return cache[id];

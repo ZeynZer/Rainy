@@ -4,6 +4,8 @@ import { TAU, rng } from '../util.js';
 import { paintBird } from './shared.js';
 
 export const palette = {
+  outline: '#1f4a3e',
+  outlineStrength: 0.5,
   skyTop: '#cbe9d9',
   skyBottom: '#e2f2e2',
   glow: '#fff6d8',
@@ -204,10 +206,40 @@ function hail(ctx, w, h) {
   return [{ c: [cx, cy, rr * 0.82] }];
 }
 
+function bolt(ctx, w, h, r) {
+  const pts = [[w / 2, 0]];
+  let x = w / 2;
+  for (let y = 18; y < h; y += 16 + r() * 14) {
+    x = Math.max(8, Math.min(w - 8, x + (r() - 0.5) * 22));
+    pts.push([x, y]);
+  }
+  pts.push([w / 2 + (r() - 0.5) * 10, h]);
+  const path = () => {
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+  };
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(255,240,170,0.35)';
+  ctx.lineWidth = 12;
+  path();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,248,210,0.8)';
+  ctx.lineWidth = 5;
+  path();
+  ctx.stroke();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  path();
+  ctx.stroke();
+  return [{ s: [w / 2, 4, w / 2, h - 4, 10] }];
+}
+
 export const sprites = {
   menuCloud: { w: 480, h: 440, paint: menuCloud },
   cloudPuff: { w: 220, h: 110, frames: 2, paint: cloudPuff },
-  stormCloud: { w: 210, h: 130, paint: stormCloud },
+  stormCloud: { w: 210, h: 130, paint: stormCloud, half: 70 },
   hail: { w: 30, h: 30, paint: hail },
+  bolt: { w: 44, h: 240, paint: bolt },
   bird: { w: 50, h: 34, frames: 2, paint: (c, w, h, r, f) => paintBird(c, w, h, f, '#4d7a6c') },
 };

@@ -10,7 +10,7 @@ const DEFAULT = {
   discovered: ['sky'],
   bestCycle: 0,
   tutorial: false,
-  settings: { sound: true, music: true, haptics: true, quality: 'auto' },
+  settings: { sound: true, music: true, haptics: true, quality: 'auto', admin: false },
 };
 
 export function load() {

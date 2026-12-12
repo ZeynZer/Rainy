@@ -3,6 +3,8 @@ import { blurFill, tiled, periodicNoise, radialGlow, paintCrystal } from './comm
 import { TAU, rng } from '../util.js';
 
 export const palette = {
+  outline: '#d6eeff',
+  outlineStrength: 0.5,
   skyTop: '#1b3a52',
   skyBottom: '#10263b',
   glow: '#9fe3ff',
@@ -208,9 +210,25 @@ function geode(ctx, w, h, r) {
   return [{ c: [cx, cy, w * 0.4] }];
 }
 
+function cluster(ctx, w, h, r) {
+  const cx = w / 2, cy = h / 2;
+  radialGlow(ctx, cx, cy, w * 0.5, 'rgba(180,170,255,0.45)');
+  const n = 7;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + r() * 0.3;
+    paintCrystal(ctx, cx, cy, w * (0.36 + r() * 0.1), 6 + r() * 3, a, i % 2 ? LAV : CY);
+  }
+  ctx.fillStyle = '#e8fbff';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 6, 0, TAU);
+  ctx.fill();
+  return [{ c: [cx, cy, w * 0.33] }];
+}
+
 export const sprites = {
   crystalSide: { w: 270, h: 170, paint: crystalSide },
   shard: { w: 56, h: 100, paint: shard },
-  crystalColumn: { w: 70, h: 440, paint: crystalColumn },
-  geode: { w: 110, h: 96, paint: geode },
+  crystalColumn: { w: 70, h: 440, paint: crystalColumn, half: 20 },
+  geode: { w: 110, h: 96, paint: geode, half: 44 },
+  cluster: { w: 110, h: 110, paint: cluster, half: 38 },
 };

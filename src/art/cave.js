@@ -4,6 +4,8 @@ import { TAU, rng } from '../util.js';
 import { paintBat } from './shared.js';
 
 export const palette = {
+  outline: '#f2d9a0',
+  outlineStrength: 0.5,
   skyTop: '#1f3c3a',
   skyBottom: '#122927',
   glow: '#7fd9b8',
@@ -302,10 +304,105 @@ function shelf(ctx, w, h, r) {
   return [{ s: [0, 102, w - 60, 102, 54] }, { c: [w - 48, 98, 50] }];
 }
 
+function stalactite(ctx, w, h, r) {
+  const cx = w / 2;
+  // rock chunk
+  ctx.fillStyle = '#26423f';
+  ctx.beginPath();
+  for (let i = 0; i < 12; i++) {
+    const a = Math.PI + (i / 11) * Math.PI;
+    const k = (0.85 + r() * 0.15) * w * 0.48;
+    ctx.lineTo(cx + Math.cos(a) * k, 46 + Math.sin(a) * 40);
+  }
+  ctx.lineTo(w - 2, 60);
+  ctx.lineTo(2, 60);
+  ctx.closePath();
+  ctx.fill();
+  const shapes = [{ s: [cx - 28, 34, cx + 28, 34, 26] }];
+  const spikes = [[cx, h - 8, 15], [cx - 24, h * 0.62, 10], [cx + 22, h * 0.7, 11]];
+  for (const [x, tipY, wd] of spikes) {
+    const g = ctx.createLinearGradient(x - wd, 0, x + wd, 0);
+    g.addColorStop(0, '#3e6a5f');
+    g.addColorStop(0.5, '#25433f');
+    g.addColorStop(1, '#16302d');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x - wd, 50);
+    ctx.quadraticCurveTo(x - wd * 0.35, (50 + tipY) / 2, x, tipY);
+    ctx.quadraticCurveTo(x + wd * 0.35, (50 + tipY) / 2, x + wd, 50);
+    ctx.fill();
+    radialGlow(ctx, x, tipY - 2, 10, 'rgba(180,255,220,0.8)');
+    shapes.push({ s: [x, 55, x, tipY - 10, wd * 0.45] });
+  }
+  return shapes;
+}
+
+function boulder(ctx, w, h, r) {
+  const cx = w / 2, cy = h / 2;
+  ctx.fillStyle = '#2a4744';
+  ctx.beginPath();
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 13) * TAU, k = (0.84 + r() * 0.16);
+    ctx.lineTo(cx + Math.cos(a) * w * 0.46 * k, cy + Math.sin(a) * h * 0.46 * k);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(70,115,100,0.7)';
+  ctx.beginPath();
+  ctx.ellipse(cx - 8, cy - 10, w * 0.3, h * 0.18, -0.2, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = '#5c8a62';
+  ctx.beginPath();
+  ctx.ellipse(cx - 4, cy - h * 0.36, w * 0.3, 5, 0, 0, TAU);
+  ctx.fill();
+  mushrooms(ctx, cx - 14, cy - h * 0.36, r, 3, 1);
+  return [{ c: [cx, cy, Math.min(w, h) * 0.42] }];
+}
+
+function mushShelf(ctx, w, h, r) {
+  // giant glowing shelf fungi growing out of the wall
+  const shapes = [];
+  const caps = [[0, 40, w * 0.95, 26], [0, 78, w * 0.7, 20], [0, 108, w * 0.45, 16]];
+  ctx.fillStyle = '#1d3533';
+  ctx.fillRect(0, 20, 18, h - 30);
+  for (const [x, y, len, th] of caps) {
+    radialGlow(ctx, x + len * 0.6, y + th * 0.6, len * 0.5, 'rgba(160,255,210,0.35)');
+    const g = ctx.createLinearGradient(0, y - th, 0, y + th);
+    g.addColorStop(0, '#b9f5cf');
+    g.addColorStop(0.45, '#6fc8a4');
+    g.addColorStop(1, '#2c6b5c');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x, y - th * 0.6);
+    ctx.bezierCurveTo(x + len * 0.5, y - th * 1.4, x + len * 1.02, y - th * 0.6, x + len, y + th * 0.25);
+    ctx.quadraticCurveTo(x + len * 0.5, y + th * 0.7, x, y + th * 0.5);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(20,60,50,0.4)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + 8, y + th * 0.3);
+      ctx.lineTo(x + len * (i / 6), y + th * 0.4);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(230,255,240,0.8)';
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.arc(x + len * (0.2 + r() * 0.7), y - th * (0.2 + r() * 0.6), 1.5 + r() * 1.5, 0, TAU);
+      ctx.fill();
+    }
+    shapes.push({ s: [x, y, x + len - th * 0.6, y - th * 0.1, th * 0.75] });
+  }
+  return shapes;
+}
+
 export const sprites = {
   ledge: { w: 280, h: 160, paint: ledge },
-  pillar: { w: 70, h: 460, paint: pillar },
+  pillar: { w: 70, h: 460, paint: pillar, half: 22 },
   roots: { w: 100, h: 330, paint: roots },
   shelf: { w: 470, h: 200, paint: shelf },
+  stalactite: { w: 100, h: 250, paint: stalactite, half: 40 },
+  boulder: { w: 96, h: 84, paint: boulder, half: 40 },
+  mushShelf: { w: 240, h: 130, paint: mushShelf },
   bat: { w: 54, h: 32, frames: 2, paint: (c, w, h, r, f) => paintBat(c, w, h, f, '#0f2421', '#d8ffb0') },
 };
